@@ -1,0 +1,58 @@
+services:
+  # Backend API Service with SQLite
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ecommerce_backend_sqlite
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DB_TYPE: sqlite
+      DB_PATH: /app/data/ecommerce.db
+      JWT_SECRET: your-secret-key-here
+    ports:
+      - "3001:3001"
+    volumes:
+      - sqlite_data:/app/data
+    networks:
+      - ecommerce_network
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3001/api/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) }).on('error', () => process.exit(1))"]
+      timeout: 10s
+      retries: 3
+      interval: 30s
+
+  # Frontend Web Service
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ecommerce_frontend_sqlite
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - ecommerce_network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/"]
+      timeout: 10s
+      retries: 3
+      interval: 30s
+
+# Networks
+networks:
+  ecommerce_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/16
+
+# Volumes
+volumes:
+  sqlite_data:
+    driver: local
